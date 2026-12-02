@@ -20,6 +20,8 @@ The full API of this library can be found in [api.md](./api.md).
 - [Jackson](#jackson)
 - [Undocumented API functionality](#undocumented-api-functionality)
 - [Authentication](#authentication)
+- [Environments](#environments)
+- [File uploads](#file-uploads)
 - [Errors](#errors)
 - [Client Options](#client-options)
 - [Request Options](#request-options)
@@ -176,8 +178,7 @@ The rules keep what Jackson reaches through reflection: the constructors and ann
 annotation the SDK uses to omit unset properties, and the Kotlin metadata that tells it which constructor
 parameters have defaults. Every class with a custom serializer or deserializer — each union type and the core
 `JsonField` and `JsonValue` types — is kept whole and under its own name, which also keeps every model its
-members refer to. The SDK's enums keep the lookups `Enum.valueOf` makes by reflection, and the two client
-implementations keep their names, which each client sends in its `User-Agent` header. Other generated classes
+members refer to. The SDK's enums keep the lookups `Enum.valueOf` makes by reflection. Other generated classes
 can still be shrunk and obfuscated, so a minified build drops the ones it never reaches and renames the rest.
 
 The `galaxy-kotlin-proguard-test` module checks those rules hold: `./gradlew testProGuard testR8` shrinks the SDK
@@ -224,18 +225,18 @@ the whole payload as soon as it arrives.
 
 ## Authentication
 
-Pass credentials to the generated client constructor. Environment variables are read automatically when supported by the target runtime.
+Pass credentials to the client builder's setters, or call `fromEnv()` to read them from JVM system properties and environment variables. `builder()` reads no credential from either.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `bearerAuth` | `String?` | - | JWT Bearer token authentication Defaults to BEARER_AUTH. |
-| `basicAuthUsername` | `String?` | - | Basic HTTP authentication Defaults to BASIC_AUTH_USERNAME. |
-| `basicAuthPassword` | `String?` | - | Basic HTTP authentication Defaults to BASIC_AUTH_PASSWORD. |
-| `apiKeyHeader` | `String?` | - | API key request header Defaults to API_KEY_HEADER. |
-| `apiKeyQuery` | `String?` | - | API key query parameter Defaults to API_KEY_QUERY. |
-| `apiKeyCookie` | `String?` | - | API key browser cookie Defaults to API_KEY_COOKIE. |
-| `oAuth2` | `String?` | - | OAuth 2.0 authentication Defaults to SCALAR_O_AUTH2. |
-| `openIdConnect` | `String?` | - | OpenID Connect Authentication Defaults to SCALAR_OPEN_ID_CONNECT. |
+| `bearerAuth` | `String?` | - | JWT Bearer token authentication. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable. |
+| `basicAuthUsername` | `String?` | - | Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthUsername` system property, else the `BASIC_AUTH_USERNAME` environment variable. |
+| `basicAuthPassword` | `String?` | - | Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthPassword` system property, else the `BASIC_AUTH_PASSWORD` environment variable. |
+| `apiKeyHeader` | `String?` | - | API key request header. `fromEnv()` reads the `scalar.apiKeyHeader` system property, else the `API_KEY_HEADER` environment variable. |
+| `apiKeyQuery` | `String?` | - | API key query parameter. `fromEnv()` reads the `scalar.apiKeyQuery` system property, else the `API_KEY_QUERY` environment variable. |
+| `apiKeyCookie` | `String?` | - | API key browser cookie. `fromEnv()` reads the `scalar.apiKeyCookie` system property, else the `API_KEY_COOKIE` environment variable. |
+| `oAuth2` | `String?` | - | OAuth 2.0 authentication. `fromEnv()` reads the `scalar.oAuth2` system property, else the `SCALAR_O_AUTH2` environment variable. |
+| `openIdConnect` | `String?` | - | OpenID Connect Authentication. `fromEnv()` reads the `scalar.openIdConnect` system property, else the `SCALAR_OPEN_ID_CONNECT` environment variable. |
 
 Declared schemes:
 
@@ -246,6 +247,57 @@ Declared schemes:
 - `apiKeyCookie` API key in cookie `api_key`
 - `oAuth2` OAuth2/OpenID Connect
 - `openIdConnect` OAuth2/OpenID Connect
+
+### Environment variables
+
+`fromEnv()` reads the JVM system properties and environment variables below. Call it on the builder to combine it with other options: it sets an option only when its variable or property is set, except the log level, which it always sets, so call `logLevel(…)` and any setter that should win over the environment after it.
+
+```kotlin
+import com.scalar.galaxy.client.GalaxyClient
+import com.scalar.galaxy.client.okhttp.GalaxyOkHttpClient
+
+val client: GalaxyClient = GalaxyOkHttpClient.fromEnv()
+
+val configured: GalaxyClient = GalaxyOkHttpClient.builder().fromEnv().maxRetries(3).build()
+```
+
+| Setter | System property | Environment variable |
+| --- | --- | --- |
+| `bearerAuth` | `scalar.bearerAuth` | `BEARER_AUTH` |
+| `basicAuthUsername` | `scalar.basicAuthUsername` | `BASIC_AUTH_USERNAME` |
+| `basicAuthPassword` | `scalar.basicAuthPassword` | `BASIC_AUTH_PASSWORD` |
+| `apiKeyHeader` | `scalar.apiKeyHeader` | `API_KEY_HEADER` |
+| `apiKeyQuery` | `scalar.apiKeyQuery` | `API_KEY_QUERY` |
+| `apiKeyCookie` | `scalar.apiKeyCookie` | `API_KEY_COOKIE` |
+| `oAuth2` | `scalar.oAuth2` | `SCALAR_O_AUTH2` |
+| `openIdConnect` | `scalar.openIdConnect` | `SCALAR_OPEN_ID_CONNECT` |
+| `baseUrl` | `scalar.baseUrl` | `SCALAR_BASE_URL` |
+| `putHeader` | - | `SCALAR_CUSTOM_HEADERS`, one `Name: value` header per line |
+| `logLevel` | - | `SCALAR_LOG`: `info`, `error` or `debug` in any case, and `OFF` for anything else or when unset |
+
+A system property takes precedence over the environment variable in its row. `SCALAR_LOG` is also read without `fromEnv()`: see [Logging](#logging).
+
+<br />
+
+## Environments
+
+The client sends requests to the `production` environment (`ClientOptions.PRODUCTION_URL`) unless you pick another on the builder: `void()` (`void`, `ClientOptions.VOID_URL`).
+
+```kotlin
+import com.scalar.galaxy.client.GalaxyClient
+import com.scalar.galaxy.client.okhttp.GalaxyOkHttpClient
+
+val client: GalaxyClient =
+    GalaxyOkHttpClient.builder().bearerAuth(System.getenv("BEARER_AUTH")).void().build()
+```
+
+Each of these sets `baseUrl`, so whichever of them, or `baseUrl(...)` itself, is called last on the builder wins.
+
+<br />
+
+## File uploads
+
+A file part’s setter on the params builder takes an `InputStream`, a `ByteArray`, or a `java.nio.file.Path`. On a single-file part, the `Path` overload also sends the file’s name, and the setter takes a `MultipartField` (`com.scalar.galaxy.core.MultipartField`) built with `MultipartField.builder<InputStream>().value(stream).filename(name).contentType(type).build()` to set the name or content type yourself; a list part’s `add…` setter takes each file as a stream, a byte array or a path, without a name. Without a content type, a binary part is sent as `application/octet-stream`.
 
 <br />
 
@@ -290,15 +342,16 @@ val client: GalaxyClient =
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `bearerAuth` | `String?` | `System.getenv("BEARER_AUTH")` | JWT Bearer token authentication |
-| `basicAuthUsername` | `String?` | `System.getenv("BASIC_AUTH_USERNAME")` | Basic HTTP authentication |
-| `basicAuthPassword` | `String?` | `System.getenv("BASIC_AUTH_PASSWORD")` | Basic HTTP authentication |
-| `apiKeyHeader` | `String?` | `System.getenv("API_KEY_HEADER")` | API key request header |
-| `apiKeyQuery` | `String?` | `System.getenv("API_KEY_QUERY")` | API key query parameter |
-| `apiKeyCookie` | `String?` | `System.getenv("API_KEY_COOKIE")` | API key browser cookie |
-| `oAuth2` | `String?` | `System.getenv("SCALAR_O_AUTH2")` | OAuth 2.0 authentication |
-| `openIdConnect` | `String?` | `System.getenv("SCALAR_OPEN_ID_CONNECT")` | OpenID Connect Authentication |
-| `baseUrl` | `String` | - | Override the default API base URL. |
+| `bearerAuth` | `String?` | - | JWT Bearer token authentication. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable. |
+| `basicAuthUsername` | `String?` | - | Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthUsername` system property, else the `BASIC_AUTH_USERNAME` environment variable. |
+| `basicAuthPassword` | `String?` | - | Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthPassword` system property, else the `BASIC_AUTH_PASSWORD` environment variable. |
+| `apiKeyHeader` | `String?` | - | API key request header. `fromEnv()` reads the `scalar.apiKeyHeader` system property, else the `API_KEY_HEADER` environment variable. |
+| `apiKeyQuery` | `String?` | - | API key query parameter. `fromEnv()` reads the `scalar.apiKeyQuery` system property, else the `API_KEY_QUERY` environment variable. |
+| `apiKeyCookie` | `String?` | - | API key browser cookie. `fromEnv()` reads the `scalar.apiKeyCookie` system property, else the `API_KEY_COOKIE` environment variable. |
+| `oAuth2` | `String?` | - | OAuth 2.0 authentication. `fromEnv()` reads the `scalar.oAuth2` system property, else the `SCALAR_O_AUTH2` environment variable. |
+| `openIdConnect` | `String?` | - | OpenID Connect Authentication. `fromEnv()` reads the `scalar.openIdConnect` system property, else the `SCALAR_OPEN_ID_CONNECT` environment variable. |
+| `baseUrl` | `String` | `"https://galaxy.scalar.com"` | Override the default API base URL. `fromEnv()` reads the `scalar.baseUrl` system property, else the `SCALAR_BASE_URL` environment variable. |
+| `logLevel` | `LogLevel` | `LogLevel.fromEnv()` | How much of each request, response and retry is logged. The default reads the `SCALAR_LOG` environment variable, so it applies without `fromEnv()`. |
 | `putHeader` | `(String, String) -> Builder` | - | Set a header sent with every request. |
 | `putQueryParam` | `(String, String) -> Builder` | - | Set a query parameter sent with every request. |
 | `timeout` | `java.time.Duration` | `Duration.ofMinutes(1)` | Maximum time to wait for a response before aborting a request. |
@@ -359,7 +412,7 @@ The same resource also has:
 ## Logging
 
 - Set `logLevel` on `ClientOptions.Builder` to control request, response, and retry logging.
-- Use `fromEnv()` to seed generated auth options from environment variables and JVM system properties.
+- Or set the `SCALAR_LOG` environment variable to `info`, `error` or `debug` (in any case): every builder starts from the level it names, whether or not it calls `fromEnv()`.
 
 <br />
 
