@@ -41,16 +41,16 @@ val client: GalaxyClient =
     GalaxyOkHttpClient.builder().bearerAuth(System.getenv("BEARER_AUTH")).build()
 ```
 
-Provide credentials using the options below. Environment variables are read automatically when the target runtime supports them:
+Pass credentials to the client builder's setters, or call `fromEnv()` to read them from JVM system properties and environment variables. `builder()` reads no credential from either.
 
-- `bearerAuth` (env: `BEARER_AUTH`) — JWT Bearer token authentication
-- `basicAuthUsername` (env: `BASIC_AUTH_USERNAME`) — Basic HTTP authentication
-- `basicAuthPassword` (env: `BASIC_AUTH_PASSWORD`) — Basic HTTP authentication
-- `apiKeyHeader` (env: `API_KEY_HEADER`) — API key request header
-- `apiKeyQuery` (env: `API_KEY_QUERY`) — API key query parameter
-- `apiKeyCookie` (env: `API_KEY_COOKIE`) — API key browser cookie
-- `oAuth2` (env: `SCALAR_O_AUTH2`) — OAuth 2.0 authentication
-- `openIdConnect` (env: `SCALAR_OPEN_ID_CONNECT`) — OpenID Connect Authentication
+- `bearerAuth` — JWT Bearer token authentication. `fromEnv()` reads the `scalar.bearerAuth` system property, else the `BEARER_AUTH` environment variable.
+- `basicAuthUsername` — Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthUsername` system property, else the `BASIC_AUTH_USERNAME` environment variable.
+- `basicAuthPassword` — Basic HTTP authentication. `fromEnv()` reads the `scalar.basicAuthPassword` system property, else the `BASIC_AUTH_PASSWORD` environment variable.
+- `apiKeyHeader` — API key request header. `fromEnv()` reads the `scalar.apiKeyHeader` system property, else the `API_KEY_HEADER` environment variable.
+- `apiKeyQuery` — API key query parameter. `fromEnv()` reads the `scalar.apiKeyQuery` system property, else the `API_KEY_QUERY` environment variable.
+- `apiKeyCookie` — API key browser cookie. `fromEnv()` reads the `scalar.apiKeyCookie` system property, else the `API_KEY_COOKIE` environment variable.
+- `oAuth2` — OAuth 2.0 authentication. `fromEnv()` reads the `scalar.oAuth2` system property, else the `SCALAR_O_AUTH2` environment variable.
+- `openIdConnect` — OpenID Connect Authentication. `fromEnv()` reads the `scalar.openIdConnect` system property, else the `SCALAR_OPEN_ID_CONNECT` environment variable.
 
 ## Calling operations
 
@@ -94,5 +94,5 @@ try {
 
 ## Reference files
 
-- [README.md](./README.md) — full feature tour: client options, request options, retries and timeouts, webhooks, logging.
+- [README.md](./README.md) — full feature tour: client options, request options, retries and timeouts, webhooks, environments, file uploads, logging.
 - [api.md](./api.md) — complete catalogue of every operation with request and response types.
