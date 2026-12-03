@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/scalar/galaxy-kotlin/compare/v0.3.0...v0.3.1) (2026-12-03)
+
+
+### Chores
+
+* **api:** update generated SDK content ([7a4faca](https://github.com/scalar/galaxy-kotlin/commit/7a4facabec23e4b50fd8dc042fec8f9086304704))
+
 ## [0.3.0](https://github.com/scalar/galaxy-kotlin/compare/v0.2.0...v0.3.0) (2026-11-25)
 
 

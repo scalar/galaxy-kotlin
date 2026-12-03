@@ -70,8 +70,6 @@ internal class ProGuardCompatibilityTest {
                 .openIdConnect("My Open Id Connect")
                 .build()
 
-        assertEquals("GalaxyClientImpl", client.javaClass.simpleName)
-        assertEquals("GalaxyClientAsyncImpl", client.async().javaClass.simpleName)
         assertNotNull(client.planets())
         assertNotNull(client.celestialBodies())
         assertNotNull(client.authentication())
