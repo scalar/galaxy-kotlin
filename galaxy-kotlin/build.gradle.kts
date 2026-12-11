@@ -1,6 +1,6 @@
 plugins {
-    id("galaxy.kotlin")
-    id("galaxy.publish")
+    id("sdk.kotlin")
+    id("sdk.publish")
 }
 
 dependencies {

@@ -5,12 +5,12 @@ package com.scalar.galaxy.errors
 import com.scalar.galaxy.core.JsonValue
 import com.scalar.galaxy.core.checkRequired
 import com.scalar.galaxy.core.http.Headers
-import com.scalar.galaxy.core.jsonMapper
+import com.scalar.galaxy.core.http.printableJson
 
 class BadRequestException
 private constructor(private val headers: Headers, private val body: JsonValue, cause: Throwable?) :
     GalaxyServiceException(
-        "400: ${if (body.isMissing()) "Unknown" else jsonMapper().writeValueAsString(body)}",
+        "400: ${if (body.isMissing()) "Unknown" else printableJson(body)}",
         cause,
     ) {
 

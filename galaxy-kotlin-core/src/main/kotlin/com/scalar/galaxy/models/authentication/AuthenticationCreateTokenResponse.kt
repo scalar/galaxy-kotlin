@@ -2,17 +2,15 @@
 
 package com.scalar.galaxy.models.authentication
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.scalar.galaxy.core.ExcludeMissing
 import com.scalar.galaxy.core.JsonField
 import com.scalar.galaxy.core.JsonMissing
+import com.scalar.galaxy.core.JsonModel
+import com.scalar.galaxy.core.JsonModelBuilder
 import com.scalar.galaxy.core.JsonValue
 import com.scalar.galaxy.errors.GalaxyInvalidDataException
-import java.util.Collections
-import java.util.Objects
 
 /** A token to authenticate a user */
 @com.fasterxml.jackson.annotation.JsonPropertyOrder("token")
@@ -20,8 +18,8 @@ class AuthenticationCreateTokenResponse
 @JsonCreator(mode = JsonCreator.Mode.DISABLED)
 private constructor(
     private val token: JsonField<String>,
-    private val additionalProperties: MutableMap<String, JsonValue>,
-) {
+    additionalProperties: MutableMap<String, JsonValue>,
+) : JsonModel(additionalProperties) {
 
     @JsonCreator
     private constructor(
@@ -41,16 +39,6 @@ private constructor(
      */
     @JsonProperty("token") @ExcludeMissing fun _token(): JsonField<String> = token
 
-    @JsonAnySetter
-    private fun putAdditionalProperty(key: String, value: JsonValue) {
-        additionalProperties.put(key, value)
-    }
-
-    @JsonAnyGetter
-    @ExcludeMissing
-    fun _additionalProperties(): Map<String, JsonValue> =
-        Collections.unmodifiableMap(additionalProperties)
-
     fun toBuilder() = Builder().from(this)
 
     companion object {
@@ -63,10 +51,9 @@ private constructor(
     }
 
     /** A builder for [AuthenticationCreateTokenResponse]. */
-    class Builder internal constructor() {
+    class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
         private var token: JsonField<String> = JsonMissing.of()
-        private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
         internal fun from(authenticationCreateTokenResponse: AuthenticationCreateTokenResponse) =
             apply {
@@ -85,24 +72,22 @@ private constructor(
          */
         fun token(token: JsonField<String>) = apply { this.token = token }
 
-        fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.clear()
-            putAllAdditionalProperties(additionalProperties)
-        }
+        final override fun additionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.additionalProperties(additionalProperties)
 
-        fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-            additionalProperties.put(key, value)
-        }
+        final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+            super.putAdditionalProperty(key, value)
 
-        fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-            this.additionalProperties.putAll(additionalProperties)
-        }
+        final override fun putAllAdditionalProperties(
+            additionalProperties: Map<String, JsonValue>,
+        ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-        fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+        final override fun removeAdditionalProperty(key: String): Builder =
+            super.removeAdditionalProperty(key)
 
-        fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-            keys.forEach(::removeAdditionalProperty)
-        }
+        final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+            super.removeAllAdditionalProperties(keys)
 
         /**
          * Returns an immutable instance of [AuthenticationCreateTokenResponse].
@@ -113,32 +98,11 @@ private constructor(
             AuthenticationCreateTokenResponse(token, additionalProperties.toMutableMap())
     }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws GalaxyInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): AuthenticationCreateTokenResponse = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): AuthenticationCreateTokenResponse = apply {
+        validateOnce {
+            token()
         }
-
-        token()
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: GalaxyInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -147,19 +111,8 @@ private constructor(
      */
     internal fun validity(): Int = (if (token.asKnown() == null) 0 else 1)
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is AuthenticationCreateTokenResponse &&
-            token == other.token &&
-            additionalProperties == other.additionalProperties
-    }
-
-    private val hashCode: Int by lazy { Objects.hash(token, additionalProperties) }
-
-    override fun hashCode(): Int = hashCode
+    internal override fun jsonModelFields(unit: kotlin.Unit) =
+        arrayOf<Any?>(token, additionalProperties)
 
     override fun toString() =
         "AuthenticationCreateTokenResponse{token=$token, additionalProperties=$additionalProperties}"
