@@ -1,5 +1,5 @@
 plugins {
-    id("galaxy.kotlin")
+    id("sdk.kotlin")
 }
 
 repositories {

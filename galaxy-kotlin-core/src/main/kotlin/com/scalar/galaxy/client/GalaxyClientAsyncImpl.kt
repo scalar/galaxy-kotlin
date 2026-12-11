@@ -20,7 +20,7 @@ class GalaxyClientAsyncImpl(private val clientOptions: ClientOptions) : GalaxyCl
         else
             clientOptions
                 .toBuilder()
-                .putHeader("User-Agent", "${javaClass.simpleName}/Kotlin ${getPackageVersion()}")
+                .putHeader("User-Agent", "GalaxyAsync/Kotlin ${getPackageVersion()}")
                 .build()
 
     // Pass the original clientOptions so that this client sets its own User-Agent.
