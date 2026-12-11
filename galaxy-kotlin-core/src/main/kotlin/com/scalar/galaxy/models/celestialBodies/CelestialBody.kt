@@ -2,8 +2,6 @@
 
 package com.scalar.galaxy.models.celestialBodies
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter
-import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.core.JsonGenerator
@@ -19,13 +17,14 @@ import com.scalar.galaxy.core.Enum
 import com.scalar.galaxy.core.ExcludeMissing
 import com.scalar.galaxy.core.JsonField
 import com.scalar.galaxy.core.JsonMissing
+import com.scalar.galaxy.core.JsonModel
+import com.scalar.galaxy.core.JsonModelBuilder
+import com.scalar.galaxy.core.JsonShape
 import com.scalar.galaxy.core.JsonValue
 import com.scalar.galaxy.core.checkRequired
 import com.scalar.galaxy.core.getOrThrow
 import com.scalar.galaxy.errors.GalaxyInvalidDataException
 import com.scalar.galaxy.models.planets.Planet
-import java.util.Collections
-import java.util.Objects
 
 /** A celestial body which can be either a planet or a satellite */
 @JsonDeserialize(using = CelestialBody.Deserializer::class)
@@ -35,7 +34,7 @@ private constructor(
     private val planet: Planet? = null,
     private val satellite: Satellite? = null,
     private val _json: JsonValue? = null,
-) {
+) : JsonShape() {
 
     /** A planet in the Scalar Galaxy */
     fun planet(): Planet? = planet
@@ -89,42 +88,21 @@ private constructor(
             else -> visitor.unknown(_json)
         }
 
-    private var validated: Boolean = false
+    final override fun validate(): CelestialBody = apply {
+        validateOnce {
+            accept(
+                object : Visitor<Unit> {
+                    override fun visitPlanet(planet: Planet) {
+                        planet.validate()
+                    }
 
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws GalaxyInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): CelestialBody = apply {
-        if (validated) {
-            return@apply
+                    override fun visitSatellite(satellite: Satellite) {
+                        satellite.validate()
+                    }
+                },
+            )
         }
-
-        accept(
-            object : Visitor<Unit> {
-                override fun visitPlanet(planet: Planet) {
-                    planet.validate()
-                }
-
-                override fun visitSatellite(satellite: Satellite) {
-                    satellite.validate()
-                }
-            },
-        )
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: GalaxyInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -142,15 +120,7 @@ private constructor(
             },
         )
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is CelestialBody && planet == other.planet && satellite == other.satellite
-    }
-
-    override fun hashCode(): Int = Objects.hash(planet, satellite)
+    internal override fun jsonModelFields(unit: kotlin.Unit) = arrayOf<Any?>(planet, satellite)
 
     override fun toString(): String =
         when {
@@ -255,10 +225,10 @@ private constructor(
         private val description: JsonField<String>,
         private val diameter: JsonField<Float>,
         private val id: JsonField<Long>,
-        private val orbit: JsonValue,
+        private val orbit: JsonField<Orbit>,
         private val type: JsonField<Type>,
-        private val additionalProperties: MutableMap<String, JsonValue>,
-    ) {
+        additionalProperties: MutableMap<String, JsonValue>,
+    ) : JsonModel(additionalProperties) {
 
         @JsonCreator
         private constructor(
@@ -268,7 +238,7 @@ private constructor(
             description: JsonField<String> = JsonMissing.of(),
             @JsonProperty("diameter") @ExcludeMissing diameter: JsonField<Float> = JsonMissing.of(),
             @JsonProperty("id") @ExcludeMissing id: JsonField<Long> = JsonMissing.of(),
-            @JsonProperty("orbit") @ExcludeMissing orbit: JsonValue = JsonMissing.of(),
+            @JsonProperty("orbit") @ExcludeMissing orbit: JsonField<Orbit> = JsonMissing.of(),
             @JsonProperty("type") @ExcludeMissing type: JsonField<Type> = JsonMissing.of(),
         ) : this(name, description, diameter, id, orbit, type, mutableMapOf())
 
@@ -299,12 +269,10 @@ private constructor(
         fun id(): Long? = id.getNullable("id")
 
         /**
-         * This arbitrary value can be deserialized into a custom type using the `convert` method:
-         * ```kotlin
-         * val myObject: MyClass = satellite.orbit().convert(MyClass::class.java)
-         * ```
+         * @throws GalaxyInvalidDataException if the JSON field has an unexpected type (e.g. if the
+         *   server responded with an unexpected value).
          */
-        @JsonProperty("orbit") @ExcludeMissing fun _orbit(): JsonValue = orbit
+        fun orbit(): Orbit? = orbit.getNullable("orbit")
 
         /**
          * @throws GalaxyInvalidDataException if the JSON field has an unexpected type (e.g. if the
@@ -343,21 +311,18 @@ private constructor(
         @JsonProperty("id") @ExcludeMissing fun _id(): JsonField<Long> = id
 
         /**
+         * Returns the raw JSON value of [orbit].
+         *
+         * Unlike [orbit], this method doesn't throw if the JSON field has an unexpected type.
+         */
+        @JsonProperty("orbit") @ExcludeMissing fun _orbit(): JsonField<Orbit> = orbit
+
+        /**
          * Returns the raw JSON value of [type].
          *
          * Unlike [type], this method doesn't throw if the JSON field has an unexpected type.
          */
         @JsonProperty("type") @ExcludeMissing fun _type(): JsonField<Type> = type
-
-        @JsonAnySetter
-        private fun putAdditionalProperty(key: String, value: JsonValue) {
-            additionalProperties.put(key, value)
-        }
-
-        @JsonAnyGetter
-        @ExcludeMissing
-        fun _additionalProperties(): Map<String, JsonValue> =
-            Collections.unmodifiableMap(additionalProperties)
 
         fun toBuilder() = Builder().from(this)
 
@@ -375,15 +340,14 @@ private constructor(
         }
 
         /** A builder for [Satellite]. */
-        class Builder internal constructor() {
+        class Builder internal constructor() : JsonModelBuilder<Builder>() {
 
             private var name: JsonField<String>? = null
             private var description: JsonField<String> = JsonMissing.of()
             private var diameter: JsonField<Float> = JsonMissing.of()
             private var id: JsonField<Long> = JsonMissing.of()
-            private var orbit: JsonValue = JsonMissing.of()
+            private var orbit: JsonField<Orbit> = JsonMissing.of()
             private var type: JsonField<Type> = JsonMissing.of()
-            private var additionalProperties: MutableMap<String, JsonValue> = mutableMapOf()
 
             internal fun from(satellite: Satellite) = apply {
                 name = satellite.name
@@ -442,7 +406,16 @@ private constructor(
              */
             fun id(id: JsonField<Long>) = apply { this.id = id }
 
-            fun orbit(orbit: JsonValue) = apply { this.orbit = orbit }
+            fun orbit(orbit: Orbit) = orbit(JsonField.of(orbit))
+
+            /**
+             * Sets [Builder.orbit] to an arbitrary JSON value.
+             *
+             * You should usually call [Builder.orbit] with a well-typed [Orbit] value instead. This
+             * method is primarily for setting the field to an undocumented or not yet supported
+             * value.
+             */
+            fun orbit(orbit: JsonField<Orbit>) = apply { this.orbit = orbit }
 
             fun type(type: Type) = type(JsonField.of(type))
 
@@ -455,24 +428,22 @@ private constructor(
              */
             fun type(type: JsonField<Type>) = apply { this.type = type }
 
-            fun additionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-                this.additionalProperties.clear()
-                putAllAdditionalProperties(additionalProperties)
-            }
+            final override fun additionalProperties(
+                additionalProperties: Map<String, JsonValue>,
+            ): Builder = super.additionalProperties(additionalProperties)
 
-            fun putAdditionalProperty(key: String, value: JsonValue) = apply {
-                additionalProperties.put(key, value)
-            }
+            final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+                super.putAdditionalProperty(key, value)
 
-            fun putAllAdditionalProperties(additionalProperties: Map<String, JsonValue>) = apply {
-                this.additionalProperties.putAll(additionalProperties)
-            }
+            final override fun putAllAdditionalProperties(
+                additionalProperties: Map<String, JsonValue>,
+            ): Builder = super.putAllAdditionalProperties(additionalProperties)
 
-            fun removeAdditionalProperty(key: String) = apply { additionalProperties.remove(key) }
+            final override fun removeAdditionalProperty(key: String): Builder =
+                super.removeAdditionalProperty(key)
 
-            fun removeAllAdditionalProperties(keys: Set<String>) = apply {
-                keys.forEach(::removeAdditionalProperty)
-            }
+            final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+                super.removeAllAdditionalProperties(keys)
 
             /**
              * Returns an immutable instance of [Satellite].
@@ -498,37 +469,16 @@ private constructor(
                 )
         }
 
-        private var validated: Boolean = false
-
-        /**
-         * Validates that the types of all values in this object match their expected types
-         * recursively.
-         *
-         * This method is _not_ forwards compatible with new types from the API for existing fields.
-         *
-         * @throws GalaxyInvalidDataException if any value type in this object doesn't match its
-         *   expected type.
-         */
-        fun validate(): Satellite = apply {
-            if (validated) {
-                return@apply
+        final override fun validate(): Satellite = apply {
+            validateOnce {
+                name()
+                description()
+                diameter()
+                id()
+                orbit()?.validate()
+                type()?.validate()
             }
-
-            name()
-            description()
-            diameter()
-            id()
-            type()?.validate()
-            validated = true
         }
-
-        fun isValid(): Boolean =
-            try {
-                validate()
-                true
-            } catch (e: GalaxyInvalidDataException) {
-                false
-            }
 
         /**
          * Returns a score indicating how many valid values are contained in this object
@@ -541,6 +491,7 @@ private constructor(
                 (if (description.asKnown() == null) 0 else 1) +
                 (if (diameter.asKnown() == null) 0 else 1) +
                 (if (id.asKnown() == null) 0 else 1) +
+                (orbit.asKnown()?.validity() ?: 0) +
                 (type.asKnown()?.validity() ?: 0)
 
         class Type @JsonCreator private constructor(private val value: JsonField<String>) : Enum {
@@ -684,26 +635,192 @@ private constructor(
             override fun toString() = value.toString()
         }
 
-        override fun equals(other: Any?): Boolean {
-            if (this === other) {
-                return true
+        @com.fasterxml.jackson.annotation.JsonPropertyOrder("distance", "orbitalPeriod", "planet")
+        class Orbit
+        @JsonCreator(mode = JsonCreator.Mode.DISABLED)
+        private constructor(
+            private val distance: JsonField<Float>,
+            private val orbitalPeriod: JsonField<Float>,
+            private val planet: JsonField<Planet>,
+            additionalProperties: MutableMap<String, JsonValue>,
+        ) : JsonModel(additionalProperties) {
+
+            @JsonCreator
+            private constructor(
+                @JsonProperty("distance")
+                @ExcludeMissing
+                distance: JsonField<Float> = JsonMissing.of(),
+                @JsonProperty("orbitalPeriod")
+                @ExcludeMissing
+                orbitalPeriod: JsonField<Float> = JsonMissing.of(),
+                @JsonProperty("planet")
+                @ExcludeMissing
+                planet: JsonField<Planet> = JsonMissing.of(),
+            ) : this(distance, orbitalPeriod, planet, mutableMapOf())
+
+            /**
+             * Average distance from the planet in kilometers
+             *
+             * @throws GalaxyInvalidDataException if the JSON field has an unexpected type (e.g. if
+             *   the server responded with an unexpected value).
+             */
+            fun distance(): Float? = distance.getNullable("distance")
+
+            /**
+             * Orbital period in Earth days
+             *
+             * @throws GalaxyInvalidDataException if the JSON field has an unexpected type (e.g. if
+             *   the server responded with an unexpected value).
+             */
+            fun orbitalPeriod(): Float? = orbitalPeriod.getNullable("orbitalPeriod")
+
+            /**
+             * A planet in the Scalar Galaxy
+             *
+             * @throws GalaxyInvalidDataException if the JSON field has an unexpected type (e.g. if
+             *   the server responded with an unexpected value).
+             */
+            fun planet(): Planet? = planet.getNullable("planet")
+
+            /**
+             * Returns the raw JSON value of [distance].
+             *
+             * Unlike [distance], this method doesn't throw if the JSON field has an unexpected
+             * type.
+             */
+            @JsonProperty("distance") @ExcludeMissing fun _distance(): JsonField<Float> = distance
+
+            /**
+             * Returns the raw JSON value of [orbitalPeriod].
+             *
+             * Unlike [orbitalPeriod], this method doesn't throw if the JSON field has an unexpected
+             * type.
+             */
+            @JsonProperty("orbitalPeriod")
+            @ExcludeMissing
+            fun _orbitalPeriod(): JsonField<Float> = orbitalPeriod
+
+            /**
+             * Returns the raw JSON value of [planet].
+             *
+             * Unlike [planet], this method doesn't throw if the JSON field has an unexpected type.
+             */
+            @JsonProperty("planet") @ExcludeMissing fun _planet(): JsonField<Planet> = planet
+
+            fun toBuilder() = Builder().from(this)
+
+            companion object {
+
+                /** Returns a mutable builder for constructing an instance of [Orbit]. */
+                fun builder() = Builder()
             }
 
-            return other is Satellite &&
-                name == other.name &&
-                description == other.description &&
-                diameter == other.diameter &&
-                id == other.id &&
-                orbit == other.orbit &&
-                type == other.type &&
-                additionalProperties == other.additionalProperties
+            /** A builder for [Orbit]. */
+            class Builder internal constructor() : JsonModelBuilder<Builder>() {
+
+                private var distance: JsonField<Float> = JsonMissing.of()
+                private var orbitalPeriod: JsonField<Float> = JsonMissing.of()
+                private var planet: JsonField<Planet> = JsonMissing.of()
+
+                internal fun from(orbit: Orbit) = apply {
+                    distance = orbit.distance
+                    orbitalPeriod = orbit.orbitalPeriod
+                    planet = orbit.planet
+                    additionalProperties = orbit.additionalProperties.toMutableMap()
+                }
+
+                /** Average distance from the planet in kilometers */
+                fun distance(distance: Float) = distance(JsonField.of(distance))
+
+                /**
+                 * Sets [Builder.distance] to an arbitrary JSON value.
+                 *
+                 * You should usually call [Builder.distance] with a well-typed [Float] value
+                 * instead. This method is primarily for setting the field to an undocumented or not
+                 * yet supported value.
+                 */
+                fun distance(distance: JsonField<Float>) = apply { this.distance = distance }
+
+                /** Orbital period in Earth days */
+                fun orbitalPeriod(orbitalPeriod: Float) = orbitalPeriod(JsonField.of(orbitalPeriod))
+
+                /**
+                 * Sets [Builder.orbitalPeriod] to an arbitrary JSON value.
+                 *
+                 * You should usually call [Builder.orbitalPeriod] with a well-typed [Float] value
+                 * instead. This method is primarily for setting the field to an undocumented or not
+                 * yet supported value.
+                 */
+                fun orbitalPeriod(orbitalPeriod: JsonField<Float>) = apply {
+                    this.orbitalPeriod = orbitalPeriod
+                }
+
+                /** A planet in the Scalar Galaxy */
+                fun planet(planet: Planet) = planet(JsonField.of(planet))
+
+                /**
+                 * Sets [Builder.planet] to an arbitrary JSON value.
+                 *
+                 * You should usually call [Builder.planet] with a well-typed [Planet] value
+                 * instead. This method is primarily for setting the field to an undocumented or not
+                 * yet supported value.
+                 */
+                fun planet(planet: JsonField<Planet>) = apply { this.planet = planet }
+
+                final override fun additionalProperties(
+                    additionalProperties: Map<String, JsonValue>,
+                ): Builder = super.additionalProperties(additionalProperties)
+
+                final override fun putAdditionalProperty(key: String, value: JsonValue): Builder =
+                    super.putAdditionalProperty(key, value)
+
+                final override fun putAllAdditionalProperties(
+                    additionalProperties: Map<String, JsonValue>,
+                ): Builder = super.putAllAdditionalProperties(additionalProperties)
+
+                final override fun removeAdditionalProperty(key: String): Builder =
+                    super.removeAdditionalProperty(key)
+
+                final override fun removeAllAdditionalProperties(keys: Set<String>): Builder =
+                    super.removeAllAdditionalProperties(keys)
+
+                /**
+                 * Returns an immutable instance of [Orbit].
+                 *
+                 * Further updates to this [Builder] will not mutate the returned instance.
+                 */
+                fun build(): Orbit =
+                    Orbit(distance, orbitalPeriod, planet, additionalProperties.toMutableMap())
+            }
+
+            final override fun validate(): Orbit = apply {
+                validateOnce {
+                    distance()
+                    orbitalPeriod()
+                    planet()?.validate()
+                }
+            }
+
+            /**
+             * Returns a score indicating how many valid values are contained in this object
+             * recursively.
+             *
+             * Used for best match union deserialization.
+             */
+            internal fun validity(): Int =
+                (if (distance.asKnown() == null) 0 else 1) +
+                    (if (orbitalPeriod.asKnown() == null) 0 else 1) +
+                    (planet.asKnown()?.validity() ?: 0)
+
+            internal override fun jsonModelFields(unit: kotlin.Unit) =
+                arrayOf<Any?>(distance, orbitalPeriod, planet, additionalProperties)
+
+            override fun toString() =
+                "Orbit{distance=$distance, orbitalPeriod=$orbitalPeriod, planet=$planet, additionalProperties=$additionalProperties}"
         }
 
-        private val hashCode: Int by lazy {
-            Objects.hash(name, description, diameter, id, orbit, type, additionalProperties)
-        }
-
-        override fun hashCode(): Int = hashCode
+        internal override fun jsonModelFields(unit: kotlin.Unit) =
+            arrayOf<Any?>(name, description, diameter, id, orbit, type, additionalProperties)
 
         override fun toString() =
             "Satellite{name=$name, description=$description, diameter=$diameter, id=$id, orbit=$orbit, type=$type, additionalProperties=$additionalProperties}"

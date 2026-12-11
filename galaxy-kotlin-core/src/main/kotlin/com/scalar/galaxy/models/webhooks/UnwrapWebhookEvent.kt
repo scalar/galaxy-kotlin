@@ -11,11 +11,11 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize
 import com.fasterxml.jackson.module.kotlin.jacksonTypeRef
 import com.scalar.galaxy.core.BaseDeserializer
 import com.scalar.galaxy.core.BaseSerializer
+import com.scalar.galaxy.core.JsonShape
 import com.scalar.galaxy.core.JsonValue
 import com.scalar.galaxy.core.allMaxBy
 import com.scalar.galaxy.core.getOrThrow
 import com.scalar.galaxy.errors.GalaxyInvalidDataException
-import java.util.Objects
 
 @JsonDeserialize(using = UnwrapWebhookEvent.Deserializer::class)
 @JsonSerialize(using = UnwrapWebhookEvent.Serializer::class)
@@ -23,7 +23,7 @@ class UnwrapWebhookEvent
 private constructor(
     private val newPlanet: NewPlanetWebhookEvent? = null,
     private val _json: JsonValue? = null,
-) {
+) : JsonShape() {
 
     /** A planet in the Scalar Galaxy */
     fun newPlanet(): NewPlanetWebhookEvent? = newPlanet
@@ -69,38 +69,17 @@ private constructor(
             else -> visitor.unknown(_json)
         }
 
-    private var validated: Boolean = false
-
-    /**
-     * Validates that the types of all values in this object match their expected types recursively.
-     *
-     * This method is _not_ forwards compatible with new types from the API for existing fields.
-     *
-     * @throws GalaxyInvalidDataException if any value type in this object doesn't match its
-     *   expected type.
-     */
-    fun validate(): UnwrapWebhookEvent = apply {
-        if (validated) {
-            return@apply
+    final override fun validate(): UnwrapWebhookEvent = apply {
+        validateOnce {
+            accept(
+                object : Visitor<Unit> {
+                    override fun visitNewPlanet(newPlanet: NewPlanetWebhookEvent) {
+                        newPlanet.validate()
+                    }
+                },
+            )
         }
-
-        accept(
-            object : Visitor<Unit> {
-                override fun visitNewPlanet(newPlanet: NewPlanetWebhookEvent) {
-                    newPlanet.validate()
-                }
-            },
-        )
-        validated = true
     }
-
-    fun isValid(): Boolean =
-        try {
-            validate()
-            true
-        } catch (e: GalaxyInvalidDataException) {
-            false
-        }
 
     /**
      * Returns a score indicating how many valid values are contained in this object recursively.
@@ -116,15 +95,7 @@ private constructor(
             },
         )
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) {
-            return true
-        }
-
-        return other is UnwrapWebhookEvent && newPlanet == other.newPlanet
-    }
-
-    override fun hashCode(): Int = Objects.hash(newPlanet)
+    internal override fun jsonModelFields(unit: kotlin.Unit) = arrayOf<Any?>(newPlanet)
 
     override fun toString(): String =
         when {
