@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0](https://github.com/scalar/galaxy-kotlin/compare/v0.3.0...v0.4.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** 2 breaking changes to the SDK surface.
+    - request-shape `post /celestial-bodies body|Satellite.orbit` — untyped in before, typed in the other (review: direction-dependent; read the hunk)
+    - response-shape `post /celestial-bodies→|Satellite.orbit` — untyped in before, typed in the other (review: direction-dependent; read the hunk)
+
+### Features
+
+* **api:** update SDK surface (4 changes) ([7a8f742](https://github.com/scalar/galaxy-kotlin/commit/7a8f742e74e099601f1eccbbbd8ecf4f0bfe2048))
+
+
+### Chores
+
+* **api:** update generated SDK content ([7a4faca](https://github.com/scalar/galaxy-kotlin/commit/7a4facabec23e4b50fd8dc042fec8f9086304704))
+
 ## [0.3.0](https://github.com/scalar/galaxy-kotlin/compare/v0.2.0...v0.3.0) (2026-11-25)
 
 
